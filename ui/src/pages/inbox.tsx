@@ -163,9 +163,18 @@ export function InboxPage() {
   }
   const selected = flat.find((a) => a.id === sel) ?? flat[0];
   const actions = useRef<ApprovalActionsHandle>(null);
+  const selectionInView = useRef<string | null>(null);
+  const selectInView = (id: string) => {
+    if (selected?.id === id) return;
+    selectionInView.current = id;
+    setSel(id);
+  };
 
   useEffect(() => {
-    if (!selected) return;
+    const inView = selectionInView.current === selected?.id;
+    selectionInView.current = null;
+    // Pointer or focus already reached the card. Scrolling now can move a pressed button before release.
+    if (!selected || inView) return;
     document.querySelector(`[data-approval="${selected.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -280,7 +289,7 @@ export function InboxPage() {
                         a={a}
                         agent={agents[a.agent_id]}
                         selected={a.id === selected?.id}
-                        onSelect={() => setSel(a.id)}
+                        onSelect={() => selectInView(a.id)}
                         actionsRef={a.id === selected?.id ? actions : undefined}
                         showAgent
                       />
@@ -316,7 +325,7 @@ export function InboxPage() {
                         a={a}
                         agent={g.agent}
                         selected={a.id === selected?.id}
-                        onSelect={() => setSel(a.id)}
+                        onSelect={() => selectInView(a.id)}
                         actionsRef={a.id === selected?.id ? actions : undefined}
                       />
                     ))}
