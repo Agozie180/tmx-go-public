@@ -410,6 +410,25 @@ export async function loadTimeline(agentId: string, limit = FULL_LIMIT, full = t
   timelineRetries.delete(agentId);
   const t = get().transport;
   if (!t) return;
+  if (full && agentId === get().headId) {
+    // Timeline entries carry message IDs. The owner receipts themselves must
+    // be loaded again after a reload, when there are no prior bus events.
+    void bounded(t.request<Message[] | null>("GET", `/api/messages?agent=${encodeURIComponent(agentId)}&limit=200`))
+      .then((history) => {
+        if (!history || t !== get().transport) return;
+        set((st) => {
+          const existing = new Map(st.messages.map((message) => [message.id, message]));
+          for (const message of history) {
+            if (message.from !== "owner" || message.to !== agentId) continue;
+            const current = existing.get(message.id);
+            if (!current || (message.receipt_at ?? 0) > (current.receipt_at ?? 0)) {
+              existing.set(message.id, message);
+            }
+          }
+          return { messages: [...existing.values()].sort((a, b) => a.created_at - b.created_at).slice(-200) };
+        });
+      }).catch(() => { /* live receipt events still update the store */ });
+  }
   set((st) => {
     const tl = st.timelines[agentId] ?? { entries: [], full: false, loading: false, maybeMore: false, limit: 0 };
     return { timelines: { ...st.timelines, [agentId]: { ...tl, loading: true } } };
