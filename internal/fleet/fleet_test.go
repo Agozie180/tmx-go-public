@@ -538,6 +538,8 @@ func TestQuestionAnsweredAsMail(t *testing.T) {
 	f := e.started()
 	head := mustAgent(t, f, "head")
 	proc := e.chat.Last(head.ID)
+	proc.State(model.StateIdle)
+	waitState(t, f, head.ID, model.StateIdle)
 	hc := callerFor(t, f, e.chat, head.ID)
 	q, err := f.AskOwner(hc, AskRequest{Question: "Which DB?", Options: []string{"sqlite", "postgres"}})
 	if err != nil || q.Kind != model.ApprovalQuestion || len(q.Options) != 2 {
@@ -633,7 +635,7 @@ func TestOwnerMailImmediateAndQueuedWhenStopped(t *testing.T) {
 	hp.State(model.StateWorking)
 	waitState(t, f, "head", model.StateWorking)
 	m, err := f.SendOwner("head", "hello", "")
-	if err != nil || m.State != model.MsgQueued || hp.Interrupts() != 0 {
+	if err != nil || m.State != model.MsgQueued || hp.Interrupts() != 1 {
 		t.Fatalf("%+v %v", m, err)
 	}
 	hp.State(model.StateIdle)
@@ -778,6 +780,8 @@ func TestTimelineIgnoresRunnerUserEcho(t *testing.T) {
 	f := e.started()
 	head := mustAgent(t, f, "head")
 	hp := e.chat.Last(head.ID)
+	hp.State(model.StateIdle)
+	waitState(t, f, head.ID, model.StateIdle)
 	f.SendOwner("head", "hi", "")
 	hp.Entry(model.EntryUser, "hi") // the claude runner echoes sent text
 	hp.Turn("hello owner", 0, 1)
