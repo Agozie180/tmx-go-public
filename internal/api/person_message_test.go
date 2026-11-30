@@ -86,8 +86,11 @@ func TestPersonMessageGoesAtOnceWhereAllowedAndCanBeWithdrawnWhereNot(t *testing
 	if code, _ := call(t, head, "POST", personMessageRoute("anna"), api.PersonMessageRequest{Text: "Hello Anna"}, &res); code != 0 || !res.Sent || res.Approval != nil {
 		t.Fatalf("allowed: %d %+v", code, res)
 	}
-	if aps, _ := d.Fleet.Approvals(model.ApprovalPending); len(aps) != 0 || len(d.WaFake.SentNow()) != 1 {
-		t.Fatalf("allowed: %d cards, %d sent", len(aps), len(d.WaFake.SentNow()))
+	if aps, err := d.Fleet.Approvals(model.ApprovalPending); err != nil || len(aps) != 0 {
+		t.Fatalf("allowed: pending cards %+v, err=%v", aps, err)
+	}
+	if sent := waitSent(t, d, 1); len(sent) != 1 || sent[0].Chat != waAnna || sent[0].Text != "Hello Anna" {
+		t.Fatalf("allowed: unexpected outgoing messages %+v", sent)
 	}
 	// Join invites are ordinary sendable text.
 	if code, _ := call(t, head, "POST", personMessageRoute("anna"), api.PersonMessageRequest{Text: "Join here: tmx://join/AQASIAJ7abc"}, nil); code != 0 {

@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,7 +58,27 @@ func TestMain(m *testing.M) {
 }
 
 func TestWindowsHeadlessAgyQuotaPreservesStreamsAndExit(t *testing.T) {
-	s := &scope{Service: &Service{o: Options{Dir: t.TempDir(), CheckTimeout: 10 * time.Second, Env: []string{"TMX_TEST_AGY_CONTEXT=present"}}}}
+	dir := filepath.Join(t.TempDir(), "quota-workdir")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// The quota result can arrive before Windows releases the console tree's
+		// inherited working-directory handles. Prove the directory becomes removable.
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			err := os.Remove(dir)
+			if err == nil {
+				return
+			}
+			if !errors.Is(err, windows.ERROR_SHARING_VIOLATION) || time.Now().After(deadline) {
+				t.Errorf("quota work directory still in use or not empty: %v", err)
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+	s := &scope{Service: &Service{o: Options{Dir: dir, CheckTimeout: 10 * time.Second, Env: []string{"TMX_TEST_AGY_CONTEXT=present"}}}}
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
