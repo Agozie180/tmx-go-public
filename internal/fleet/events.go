@@ -57,6 +57,7 @@ func (f *Fleet) handleEvent(r *agentRec, proc runner.Process, ev runner.Event) (
 		st := ev.State
 		if st == model.StateIdle {
 			r.ownerMailInterrupt = nil
+			r.ownerMailTurn = nil
 			f.confirmClaudeAccountSwitchLocked(r)
 			r.updateIdleAt = time.Now()
 		} else {

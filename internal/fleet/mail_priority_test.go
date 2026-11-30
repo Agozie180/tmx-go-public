@@ -62,8 +62,8 @@ func TestOwnerMessagesPreemptWorkingHead(t *testing.T) {
 	eventually(t, "first owner message submitted", func() bool {
 		return len(p.Sent()) >= 1 && strings.Contains(p.Sent()[0], "owner first")
 	})
-	if p.Interrupts() != 2 {
-		t.Fatalf("second owner message did not preempt: %d interrupts", p.Interrupts())
+	if p.Interrupts() != 1 || len(p.Sent()) != 1 {
+		t.Fatalf("second message disturbed the first owner turn: interrupts=%d sent=%q", p.Interrupts(), p.Sent())
 	}
 	p.State(model.StateIdle)
 	eventually(t, "second owner message submitted", func() bool {

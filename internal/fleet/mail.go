@@ -332,6 +332,9 @@ func (f *Fleet) deliverOwner(m model.Message) {
 	}
 	r.mailHandoff = true
 	defer f.finishMailHandoff(r)
+	if isHead(r) {
+		r.ownerMailTurn = r.proc
+	}
 	if r.sessionConfirmed { // the first message after a start on an earlier conversation (harness.go)
 		text = f.instructionsLocked(r) + text
 	}
@@ -401,24 +404,33 @@ func (f *Fleet) tryDeliver(id string) {
 	}
 	if msgs[0].From == model.Owner && isHead(r) && (r.a.State == model.StateWorking || r.a.State == model.StateWaiting) {
 		proc := r.proc
-		if r.ownerMailInterrupt == proc {
+		if r.ownerMailInterrupt == proc || r.ownerMailTurn == proc {
 			f.mu.Unlock()
 			return
 		}
 		r.ownerMailInterrupt = proc
+		// Idle can arrive before the interrupt write. Keep the next mail from
+		// entering the process until the write returns, even across that event.
+		r.mailHandoff = true
 		f.mu.Unlock()
 		release()
 		interrupt := proc.Interrupt
 		if owner, ok := proc.(runner.OwnerInterrupter); ok {
 			interrupt = owner.InterruptByOwner
 		}
-		if err := interrupt(); err != nil {
+		err = interrupt()
+		f.mu.Lock()
+		r.mailHandoff = false
+		ready := r.proc == proc && ownerTurnReady(r)
+		if err != nil && r.ownerMailInterrupt == proc {
+			r.ownerMailInterrupt = nil
+		}
+		f.mu.Unlock()
+		if err != nil {
 			f.log.Warn("interrupt for owner message", "agent", id, "err", err)
-			f.mu.Lock()
-			if r.ownerMailInterrupt == proc {
-				r.ownerMailInterrupt = nil
-			}
-			f.mu.Unlock()
+		}
+		if ready {
+			f.tryDeliver(id)
 		}
 		return
 	}

@@ -160,6 +160,7 @@ type Fleet struct {
 type agentRec struct {
 	mailHandoff        bool           // claim-to-runner handoff in progress; guarded by Fleet.mu
 	ownerMailInterrupt runner.Process // head process awaiting idle after an owner message
+	ownerMailTurn      runner.Process // head process running an owner message that must finish
 	recovery           crashRecovery
 	a                  model.Agent
 	proc               runner.Process
