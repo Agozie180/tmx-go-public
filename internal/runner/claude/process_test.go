@@ -173,6 +173,27 @@ func TestProcessInterrupt(t *testing.T) {
 	w.until("state:idle")
 }
 
+func TestProcessNonOwnerInterruptReportsTMXAndPartialRun(t *testing.T) {
+	w := startFake(t, runner.Spec{})
+	w.until("state:idle")
+	if err := w.proc.Send("wait"); err != nil {
+		t.Fatal(err)
+	}
+	w.until("state:working")
+	if err := w.proc.Interrupt(); err != nil {
+		t.Fatal(err)
+	}
+	if ev := w.until("timeline:result:"); ev.Entry.IsError || ev.Entry.Meta["tmx_interrupt"] != true ||
+		ev.Entry.Meta["owner_interrupt"] == true || !strings.Contains(ev.Entry.Text, "may have partially executed") {
+		t.Fatalf("result %+v", ev.Entry)
+	}
+	w.until("state:idle")
+	if err := w.proc.Send("next"); err != nil {
+		t.Fatal(err)
+	}
+	w.until("timeline:result:notice observed")
+}
+
 func TestProcessCrashReportsStderr(t *testing.T) {
 	w := startFake(t, runner.Spec{})
 	w.until("state:idle")

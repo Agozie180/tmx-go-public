@@ -43,8 +43,8 @@ export const Composer = forwardRef<
   }
 >(function Composer({ agent, placeholder, className, autoFocus, onSent, minRows = 1, compact, thread }, ref) {
   const messages = useStore((s) => s.messages);
-  const queuedCount = messages.filter((m) => m.from === "owner" && m.to === agent.id && (!thread || m.thread_id === thread) &&
-    (m.receipt === "menu_wait" || m.state === "queued")).length;
+  const queuedCount = agent.level === "head" ? 0 : messages.filter((m) => m.from === "owner" && m.to === agent.id && (!thread || m.thread_id === thread) &&
+    m.state === "queued" && m.receipt !== "submitted" && m.receipt !== "read").length;
   const key = thread ? `${agent.id}:${thread}` : agent.id;
   const [text, setText] = useState(() => drafts.get(key) ?? "");
   const [sending, setSending] = useState(false);

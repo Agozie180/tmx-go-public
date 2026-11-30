@@ -79,7 +79,7 @@ type keysArgs struct {
 }
 
 type sendArgs struct {
-	Urgent  bool   `json:"urgent,omitempty" jsonschema:"interrupt a busy agent to deliver time-sensitive mail"`
+	Urgent  bool   `json:"urgent,omitempty" jsonschema:"prioritize time-sensitive mail at the agent's next turn boundary"`
 	RetryID string `json:"retry_id,omitempty" jsonschema:"stable local retry id; reuse unchanged on retry, never for a different message"`
 	To      string `json:"to" jsonschema:"agent name, owner for the human, or (head only) companion for Companion"`
 	Body    string `json:"body" jsonschema:"the message (up to 512 KB)"`

@@ -62,6 +62,7 @@ type Config struct {
 	SignInCommands     map[string]string `json:"sign_in_commands,omitempty"`
 	AgyBackgroundUsage *bool             `json:"agy_background_usage,omitempty"` // nil enables the regular Antigravity quota probe
 	HeadHarness        string            `json:"head_harness,omitempty"`         // "" = claude, and an existing head keeps its harness; else claude or codex
+	HeadClaudeEffort   string            `json:"head_claude_effort,omitempty"`   // "" = leave the Claude head's effort to Claude Code
 	// OnboardedAt is when the owner finished or closed the first-run setup (the UI's onboarding:
 	// WhatsApp, a phone, Companion), Unix ms; 0 = never, so the computer's window offers it.
 	OnboardedAt int64 `json:"onboarded_at,omitempty"`

@@ -674,6 +674,15 @@ func (f *Fleet) specLocked(r *agentRec, ext extServers) (runner.Spec, error) {
 	spec.MCPConfigPath = path
 	// Not in env above: that also goes into mcp.json for the tmx MCP server.
 	spec.Env = append(spec.Env, claude.EnvConfigDir+"="+cfgDir)
+	if isHead(r) {
+		switch effort := f.opts.HeadClaudeEffort; effort {
+		case "":
+		case "low", "medium", "high", "xhigh", "max":
+			spec.Env = append(spec.Env, "CLAUDE_CODE_EFFORT_LEVEL="+effort)
+		default:
+			return runner.Spec{}, fmt.Errorf("invalid head_claude_effort %q", effort)
+		}
+	}
 	// A start waiting in claude's start queue (e.g. behind a sign-in, up to its 10 minutes)
 	// shows why instead of looking hung; run.Start calls this without the fleet's mutex held.
 	spec.OnStartWait = func(reason string) {

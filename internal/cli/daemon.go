@@ -212,8 +212,9 @@ func cmdDaemon(e *env, args []string) (err error) {
 		Machine: e.cfg.Machine, Version: config.Version, Workspace: e.cfg.Workspace,
 		FleetAuthorities: e.cfg.FleetAuthorities, FleetLead: e.cfg.FleetLead, Teammates: e.cfg.Teammates, AgentBypass: e.cfg.AgentBypass, AgentMachine: e.cfg.AgentMachine,
 		URL: e.cfg.URL(), ClaudeCommand: e.cfg.ClaudeCommand, HeadHarness: e.cfg.HeadHarness, UIProfile: e.cfg.UIProfile(),
-		Policy: e.cfg.EffectivePolicy(), // seeds the built-in profiles on first start only
-		Guard:  e.cfg.Guard,
+		HeadClaudeEffort: e.cfg.HeadClaudeEffort,
+		Policy:           e.cfg.EffectivePolicy(), // seeds the built-in profiles on first start only
+		Guard:            e.cfg.Guard,
 		SaveGuard: func(g guard.Settings) error {
 			c, err := config.Load(paths)
 			if err != nil {

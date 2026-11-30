@@ -285,6 +285,8 @@ func (p *process) write(line []byte) error {
 	return err
 }
 
+const tmxInterruptNotice = "Tiamatrix interrupted the previous turn. A running command may have partially executed. Check its effects before retrying."
+
 // Send starts a user turn. Sending while a turn runs is allowed: claude queues it.
 func (p *process) Send(text string) error {
 	p.wmu.Lock()
@@ -295,6 +297,8 @@ func (p *process) Send(text string) error {
 	p.mu.Lock()
 	p.parser.busy = true
 	sid := p.parser.sessionID
+	interrupted := p.parser.tmxInterrupted
+	p.parser.tmxInterrupted = false
 	p.emit(runner.Event{Kind: runner.EvTimeline, Entry: &model.TimelineEntry{Kind: model.EntryUser, Text: text}})
 	if p.parser.state != model.StateWaiting {
 		var o out
@@ -302,7 +306,15 @@ func (p *process) Send(text string) error {
 		p.emitAll(o.events)
 	}
 	p.mu.Unlock()
+	if interrupted {
+		text = "[tmx system notice] " + tmxInterruptNotice + "\n\n" + text
+	}
 	_, err := p.c.Write(userMessage(text, sid))
+	if err != nil && interrupted {
+		p.mu.Lock()
+		p.parser.tmxInterrupted = true
+		p.mu.Unlock()
+	}
 	return err
 }
 

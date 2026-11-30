@@ -70,6 +70,9 @@ func fakeClaude() {
 			text := msg["message"].(map[string]any)["content"].(string)
 			send(map[string]any{"type": "system", "subtype": "init", "session_id": sid, "tools": []string{"Bash"}})
 			switch text {
+			case "[tmx system notice] " + tmxInterruptNotice + "\n\nnext":
+				result("notice observed", turns)
+				continue
 			case "args":
 				b, _ := json.Marshal(os.Args[1:])
 				result(string(b), turns)

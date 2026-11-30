@@ -119,7 +119,7 @@ func (f *Fleet) PostTask(c Caller, req TaskRequest) (model.TaskEnvelope, error) 
 	f.refreshQueuedLocked(r)
 	f.bus.Publish(model.BusEvent{Type: model.EvMessageCreated, AgentID: r.a.ID, Data: m})
 	f.mu.Unlock()
-	f.deliverQueued(m.To, priorityMail(m))
+	f.tryDeliver(m.To)
 	return f.GetTask(c, req.ID)
 }
 

@@ -83,6 +83,7 @@ type parser struct {
 	busy           bool                       // a user turn is in flight (Send .. result)
 	interruptID    string                     // pending interrupt for this live turn
 	ownerInterrupt bool                       // the verified owner issued it
+	tmxInterrupted bool                       // carry confirmed non-owner interruption into the next turn
 	pending        map[string]json.RawMessage // can_use_tool request id -> original input
 	log            *slog.Logger
 }
@@ -266,6 +267,7 @@ func (p *parser) result(o *out, m wireMsg) {
 	text := m.Result
 	subtype := m.Subtype
 	explicit := false
+	requestedByTMX := p.interruptID != "" && !p.ownerInterrupt
 	switch subtype {
 	case "superseded":
 		text, m.IsError = "", false
@@ -279,8 +281,12 @@ func (p *parser) result(o *out, m wireMsg) {
 			subtype, text, m.IsError = "aborted", "", false
 		}
 	}
+	tmxStop := requestedByTMX && (subtype == "aborted" || subtype == "interrupted")
 	if explicit {
 		subtype, text = "interrupted", "Interrupted"
+	} else if tmxStop {
+		text = tmxInterruptNotice
+		p.tmxInterrupted = true
 	}
 	p.interruptID = ""
 	p.ownerInterrupt = false
@@ -293,6 +299,8 @@ func (p *parser) result(o *out, m wireMsg) {
 	meta := map[string]any{"subtype": subtype}
 	if explicit {
 		meta["owner_interrupt"] = true
+	} else if tmxStop {
+		meta["tmx_interrupt"] = true
 	}
 	ev := runner.Event{Kind: runner.EvUsage}
 	if m.NumTurns != nil {

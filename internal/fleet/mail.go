@@ -206,7 +206,7 @@ func (f *Fleet) SendMessage(c Caller, req SendRequest) (model.Message, error) {
 	switch {
 	case toID == model.Owner:
 	default:
-		f.deliverQueued(toID, m.From != model.Owner && priorityMail(m))
+		f.tryDeliver(toID)
 	}
 	return f.message(m.ID)
 }
@@ -366,10 +366,6 @@ func ownerTurnReady(r *agentRec) bool {
 // a chat agent when idle (runners report idle once ready and after each result); a
 // terminal harness immediately in FIFO order; agent mail never runs as shell commands.
 func (f *Fleet) tryDeliver(id string) {
-	f.deliverQueued(id, false)
-}
-
-func (f *Fleet) deliverQueued(id string, nudge bool) {
 	f.mu.Lock()
 	sender := f.peer.sender
 	f.mu.Unlock()
@@ -386,7 +382,6 @@ func (f *Fleet) deliverQueued(id string, nudge bool) {
 		return
 	}
 	if r.mailHandoff {
-		r.mailNudge = r.mailNudge || nudge
 		f.mu.Unlock()
 		return
 	}
@@ -404,19 +399,25 @@ func (f *Fleet) deliverQueued(id string, nudge bool) {
 		f.mu.Unlock()
 		return
 	}
-	if priorityMail(msgs[0]) && r.a.State == model.StateWorking {
+	if msgs[0].From == model.Owner && isHead(r) && (r.a.State == model.StateWorking || r.a.State == model.StateWaiting) {
 		proc := r.proc
-		if msgs[0].From == model.Owner || !nudge || r.mailInterrupt {
+		if r.ownerMailInterrupt == proc {
 			f.mu.Unlock()
 			return
 		}
-		r.mailInterrupt = true
+		r.ownerMailInterrupt = proc
 		f.mu.Unlock()
 		release()
-		if err := proc.Interrupt(); err != nil {
-			f.log.Warn("interrupt for priority mail", "agent", id, "err", err)
+		interrupt := proc.Interrupt
+		if owner, ok := proc.(runner.OwnerInterrupter); ok {
+			interrupt = owner.InterruptByOwner
+		}
+		if err := interrupt(); err != nil {
+			f.log.Warn("interrupt for owner message", "agent", id, "err", err)
 			f.mu.Lock()
-			r.mailInterrupt = false
+			if r.ownerMailInterrupt == proc {
+				r.ownerMailInterrupt = nil
+			}
 			f.mu.Unlock()
 		}
 		return
@@ -683,9 +684,7 @@ func (f *Fleet) mailReceiptLocked(to string, ids []string, receipt string) {
 func (f *Fleet) finishMailHandoff(r *agentRec) {
 	f.mu.Lock()
 	r.mailHandoff = false
-	nudge := r.mailNudge
-	r.mailNudge = false
 	id := r.a.ID
 	f.mu.Unlock()
-	f.deliverQueued(id, nudge)
+	f.tryDeliver(id)
 }

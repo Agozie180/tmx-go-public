@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -75,6 +76,35 @@ func TestClaudeAgentsGetIsolatedConfigDir(t *testing.T) {
 	var cfg map[string]any
 	if err := json.Unmarshal(b, &cfg); err != nil || cfg["hasCompletedOnboarding"] != true || len(cfg) != 1 {
 		t.Fatalf(".claude.json: %v %s", err, b)
+	}
+}
+
+func TestClaudeHeadEffortAppliesOnRestartOnlyToHead(t *testing.T) {
+	e := newEnv(t)
+	f := e.fleet()
+	f.opts.HeadClaudeEffort = "low"
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	head := mustAgent(t, f, "head")
+	const setting = "CLAUDE_CODE_EFFORT_LEVEL=low"
+	assertEffort := func() {
+		t.Helper()
+		if !slices.Contains(e.chat.Last(head.ID).Spec.Env, setting) {
+			t.Fatal("Claude head did not receive the configured effort")
+		}
+	}
+	assertEffort()
+	if _, err := f.RestartAgent(OwnerCaller, head.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertEffort()
+	worker, err := f.LaunchAgent(OwnerCaller, LaunchRequest{ProjectID: workerProject(t, f), Name: "worker-effort"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(e.chat.Last(worker.ID).Spec.Env, setting) {
+		t.Fatal("head effort leaked into a worker")
 	}
 }
 

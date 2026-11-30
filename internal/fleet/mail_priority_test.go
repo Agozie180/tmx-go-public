@@ -8,10 +8,10 @@ import (
 	"github.com/blackcode-ch/tmx-go/internal/runner"
 )
 
-func TestUrgentMailInterruptsBusyCodex(t *testing.T) {
+func TestUrgentMailWaitsForClaudeToolTurn(t *testing.T) {
 	e := newUnguardedEnv(t)
 	f := e.started()
-	a, err := f.LaunchAgent(OwnerCaller, LaunchRequest{ProjectID: workerProject(t, f), Name: "recipient", Harness: model.HarnessCodex, Mode: model.ModeChat})
+	a, err := f.LaunchAgent(OwnerCaller, LaunchRequest{ProjectID: workerProject(t, f), Name: "recipient", Harness: model.HarnessClaude, Mode: model.ModeChat})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,17 +19,55 @@ func TestUrgentMailInterruptsBusyCodex(t *testing.T) {
 	p := e.chat.Last(a.ID)
 	p.State(model.StateWorking)
 	waitState(t, f, a.ID, model.StateWorking)
+	p.Emit(runner.Event{Kind: runner.EvTimeline, Entry: &model.TimelineEntry{Kind: model.EntryToolUse, Tool: "Bash", ToolUseID: "bash-fixture"}})
 	for _, req := range []SendRequest{{To: a.ID, Body: "ordinary"}, {To: a.ID, Body: "stop the task", Urgent: true}} {
 		if _, err := f.SendMessage(AgentCaller(sender.ID), req); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if p.Interrupts() != 1 || len(p.Sent()) != 0 {
+	if p.Interrupts() != 0 || len(p.Sent()) != 0 {
 		t.Fatalf("interrupts=%d sent=%q", p.Interrupts(), p.Sent())
 	}
+	p.Emit(runner.Event{Kind: runner.EvTimeline, Entry: &model.TimelineEntry{Kind: model.EntryToolResult, ToolUseID: "bash-fixture", Text: "tool finished"}})
+	eventually(t, "Bash result recorded", func() bool { return timelineHas(t, f, a.ID, "tool finished") })
+	if len(p.Sent()) != 0 {
+		t.Fatal("mail written before the turn boundary")
+	}
 	p.State(model.StateIdle)
-	eventually(t, "urgent mail sent after interruption", func() bool {
+	eventually(t, "urgent mail sent at the turn boundary", func() bool {
 		return strings.Contains(lastSent(p), "stop the task") && !strings.Contains(lastSent(p), "ordinary")
+	})
+	p.State(model.StateIdle)
+	eventually(t, "ordinary mail sent after priority mail", func() bool {
+		return len(p.Sent()) == 2 && strings.Contains(lastSent(p), "ordinary")
+	})
+}
+
+func TestOwnerMessagesPreemptWorkingHead(t *testing.T) {
+	e := newUnguardedEnv(t)
+	f := e.started()
+	head := mustAgent(t, f, "head")
+	p := e.chat.Last(head.ID)
+	p.State(model.StateWorking)
+	waitState(t, f, head.ID, model.StateWorking)
+	for _, body := range []string{"owner first", "owner second"} {
+		if _, err := f.SendMessage(OwnerCaller, SendRequest{To: head.ID, Body: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p.Interrupts() != 1 || len(p.Sent()) != 0 {
+		t.Fatalf("before idle: interrupts=%d sent=%q", p.Interrupts(), p.Sent())
+	}
+	p.State(model.StateIdle)
+	eventually(t, "first owner message submitted", func() bool {
+		return len(p.Sent()) >= 1 && strings.Contains(p.Sent()[0], "owner first")
+	})
+	if p.Interrupts() != 2 {
+		t.Fatalf("second owner message did not preempt: %d interrupts", p.Interrupts())
+	}
+	p.State(model.StateIdle)
+	eventually(t, "second owner message submitted", func() bool {
+		return len(p.Sent()) == 2 && strings.Contains(p.Sent()[1], "owner second")
 	})
 }
 

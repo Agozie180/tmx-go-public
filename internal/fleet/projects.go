@@ -831,7 +831,7 @@ func (f *Fleet) SendProjectFeedback(c Caller, project string, req ProjectFeedbac
 		if fresh {
 			f.bus.Publish(model.BusEvent{Type: model.EvMessageCreated, AgentID: m.To, Data: m})
 		}
-		f.deliverQueued(m.To, true)
+		f.tryDeliver(m.To)
 		if current, err := f.st.GetMessage(m.ID); err == nil {
 			rec.Messages[i] = current
 		}

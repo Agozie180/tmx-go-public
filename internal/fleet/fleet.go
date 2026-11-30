@@ -51,13 +51,14 @@ type Options struct {
 	// uses the real process token; fake-runner tests supply their simulated host.
 	Elevated func() bool
 
-	Machine       string
-	Version       string
-	Workspace     string // project folders live here; also the head's cwd
-	URL           string // daemon base URL given to agents as TMXG_URL
-	ClaudeCommand string // "" = claude on PATH
-	HeadHarness   string // "" = claude; chat-capable harness for the head agent
-	Executable    string // tmx binary for agents' mcp.json; "" = os.Executable()
+	Machine          string
+	Version          string
+	Workspace        string // project folders live here; also the head's cwd
+	URL              string // daemon base URL given to agents as TMXG_URL
+	ClaudeCommand    string // "" = claude on PATH
+	HeadHarness      string // "" = claude; chat-capable harness for the head agent
+	HeadClaudeEffort string // applied only to the head's Claude process
+	Executable       string // tmx binary for agents' mcp.json; "" = os.Executable()
 	// HostExecutable is the tmx that terminal agents' session hosts run (`tmx host`): they
 	// outlive the daemon (hosting.go). "" = no hosts: agents end with the daemon.
 	HostExecutable string
@@ -157,17 +158,16 @@ type Fleet struct {
 
 // agentRec is the live state of one agent. Guarded by Fleet.mu.
 type agentRec struct {
-	mailInterrupt bool
-	mailNudge     bool // priority mail arrived during an in-progress handoff
-	mailHandoff   bool // claim-to-runner handoff in progress; guarded by Fleet.mu
-	recovery      crashRecovery
-	a             model.Agent
-	proc          runner.Process
-	done          chan struct{}        // closed when the current process's event loop ends
-	starting      bool                 // a runner.Start is in flight
-	accountSwitch bool                 // one account restart at a time
-	accountOrigin *claudeAccountOrigin // original resume path until the alternate is ready
-	stopping      bool                 // a stop was requested; the exit becomes "stopped"
+	mailHandoff        bool           // claim-to-runner handoff in progress; guarded by Fleet.mu
+	ownerMailInterrupt runner.Process // head process awaiting idle after an owner message
+	recovery           crashRecovery
+	a                  model.Agent
+	proc               runner.Process
+	done               chan struct{}        // closed when the current process's event loop ends
+	starting           bool                 // a runner.Start is in flight
+	accountSwitch      bool                 // one account restart at a time
+	accountOrigin      *claudeAccountOrigin // original resume path until the alternate is ready
+	stopping           bool                 // a stop was requested; the exit becomes "stopped"
 	// detaching: the daemon is stopping and left the process running in its session host
 	// (runner.Detacher): its end is not an exit.
 	detaching bool

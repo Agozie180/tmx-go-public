@@ -172,7 +172,7 @@ func (f *Fleet) Decide(c Caller, id string, d DecideRequest) (model.Approval, er
 			if fresh {
 				f.bus.Publish(model.BusEvent{Type: model.EvMessageCreated, AgentID: mail.To, Data: *mail})
 			}
-			f.deliverQueued(mail.To, true)
+			f.tryDeliver(mail.To)
 		}
 		return result, err
 	}

@@ -137,10 +137,7 @@ func (f *Fleet) QueuePeer(in PeerInbound) (model.Message, bool, error) {
 	return f.deliverPeer(in, false)
 }
 func (f *Fleet) DeliverQueuedPeer(m model.Message) {
-	name, _, _ := SplitPeer(m.From)
-	// Watcher alerts reach the inbox urgently. Quoted outside text cannot
-	// interrupt a running turn, whether it is routed locally or by a peer.
-	f.deliverQueued(m.To, priorityMail(m) && name != model.WhatsAppParty)
+	f.tryDeliver(m.To)
 }
 
 func (f *Fleet) deliverPeer(in PeerInbound, deliver bool) (m model.Message, duplicate bool, err error) {
