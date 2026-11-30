@@ -7,6 +7,7 @@ import { derivePolicy } from "./profiles";
 import { loadResources, onResourceEvent } from "./resources";
 import type { Agent, Approval, BusEvent, Message, Policy, Profile, Project, Snapshot, TimelineEntry } from "./types";
 import { useUI } from "./ui";
+import { mergeMessageReceipt } from "./owner-delivery";
 
 /** locked: a paired phone the daemon answers 423 to; the lock screen covers the page (lib/phone-lock.ts). */
 export type Status = "booting" | "ready" | "unauthorized" | "offline" | "locked";
@@ -242,7 +243,7 @@ function handleEvent(ev: BusEvent) {
       if (!m?.id) break;
       set((st) => {
         const i = st.messages.findIndex((x) => x.id === m.id);
-        const messages = i >= 0 ? st.messages.map((x, j) => (j === i ? m : x)) : [...st.messages, m].slice(-200);
+        const messages = i >= 0 ? st.messages.map((x, j) => (j === i ? mergeMessageReceipt(x, m, true) : x)) : [...st.messages, m].slice(-200);
         return { messages };
       });
       break;
@@ -420,10 +421,7 @@ export async function loadTimeline(agentId: string, limit = FULL_LIMIT, full = t
           const existing = new Map(st.messages.map((message) => [message.id, message]));
           for (const message of history) {
             if (message.from !== "owner" || message.to !== agentId) continue;
-            const current = existing.get(message.id);
-            if (!current || (message.receipt_at ?? 0) > (current.receipt_at ?? 0)) {
-              existing.set(message.id, message);
-            }
+            existing.set(message.id, mergeMessageReceipt(existing.get(message.id), message, false));
           }
           return { messages: [...existing.values()].sort((a, b) => a.created_at - b.created_at).slice(-200) };
         });

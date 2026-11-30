@@ -1,5 +1,13 @@
 import type { Message, TimelineEntry } from "./types";
 
+/** Retain the newest receipt. Live events keep their stream order on equal timestamps. */
+export function mergeMessageReceipt(current: Message | undefined, incoming: Message, live: boolean): Message {
+  if (!current) return incoming;
+  const before = current.receipt_at ?? current.created_at;
+  const after = incoming.receipt_at ?? incoming.created_at;
+  return after > before || (live && after === before) ? incoming : current;
+}
+
 /** Delivery means the process accepted/submitted it, not that the agent read it. */
 export function ownerDeliveryLabel(message: Message, time: (at: number) => string): string {
   if (message.receipt === "stalled") return "not delivered, retry";

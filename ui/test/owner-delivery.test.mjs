@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ownerDeliveryLabel, withPendingOwnerMessages } from "../src/lib/owner-delivery.ts";
+import { mergeMessageReceipt, ownerDeliveryLabel, withPendingOwnerMessages } from "../src/lib/owner-delivery.ts";
+
+test("live and hydrated receipts stay monotonic in either arrival order", () => {
+ const queued = { id: "m", state: "queued", receipt: "queued", created_at: 1, receipt_at: 2 };
+ const delivered = { ...queued, state: "delivered", receipt: "submitted", receipt_at: 4 };
+ for (const stale of [queued, { ...queued, state: "sending", receipt: "dispatching", receipt_at: 3 },
+   { ...queued, state: "sending", receipt: "stalled", receipt_at: 3 }]) {
+  assert.equal(mergeMessageReceipt(stale, delivered, false), delivered);
+  assert.equal(mergeMessageReceipt(delivered, stale, true), delivered);
+  assert.equal(mergeMessageReceipt(stale, delivered, true), delivered);
+  assert.equal(mergeMessageReceipt(delivered, stale, false), delivered);
+ }
+ const sameTick = { ...delivered, receipt_at: queued.receipt_at };
+ assert.equal(mergeMessageReceipt(queued, sameTick, true), sameTick);
+ assert.equal(mergeMessageReceipt(sameTick, queued, false), sameTick);
+});
 
 test("an owner bubble stays queued until submission is confirmed, then shows delivery time", () => {
   const m = { state: "queued", receipt: "queued", created_at: 1 };
