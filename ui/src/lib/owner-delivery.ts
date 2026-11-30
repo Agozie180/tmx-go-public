@@ -1,11 +1,15 @@
 import type { Message, TimelineEntry } from "./types";
 
-/** Retain the newest receipt. Live events keep their stream order on equal timestamps. */
-export function mergeMessageReceipt(current: Message | undefined, incoming: Message, live: boolean): Message {
+/** Retain the newest receipt. Tied live events have stream order only within the live stream. */
+export function mergeMessageReceipt(current: Message | undefined, incoming: Message, live: boolean, currentHydrated = false): Message {
   if (!current) return incoming;
   const before = current.receipt_at ?? current.created_at;
   const after = incoming.receipt_at ?? incoming.created_at;
-  return after > before || (live && after === before) ? incoming : current;
+  if (after !== before) return after > before ? incoming : current;
+  if (!live) return current;
+  if (currentHydrated && (current.state === "delivered" || current.state === "read") &&
+      (incoming.state === "queued" || incoming.state === "sending")) return current;
+  return incoming;
 }
 
 /** Delivery means the process accepted/submitted it, not that the agent read it. */

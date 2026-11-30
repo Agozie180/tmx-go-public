@@ -15,6 +15,12 @@ test("live and hydrated receipts stay monotonic in either arrival order", () => 
  const sameTick = { ...delivered, receipt_at: queued.receipt_at };
  assert.equal(mergeMessageReceipt(queued, sameTick, true), sameTick);
  assert.equal(mergeMessageReceipt(sameTick, queued, false), sameTick);
+ const staleWrites = [queued, { ...queued, state: "sending", receipt: "dispatching" },
+   { ...queued, state: "sending", receipt: "stalled" }];
+ for (const stale of staleWrites) assert.equal(mergeMessageReceipt(sameTick, stale, true, true), sameTick);
+ const laterRequeue = { ...queued, receipt_at: 5 };
+ assert.equal(mergeMessageReceipt(sameTick, laterRequeue, true, true), laterRequeue);
+ assert.equal(mergeMessageReceipt(sameTick, queued, true, false), queued);
 });
 
 test("an owner bubble stays queued until submission is confirmed, then shows delivery time", () => {

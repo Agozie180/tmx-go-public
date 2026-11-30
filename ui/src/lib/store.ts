@@ -9,6 +9,8 @@ import type { Agent, Approval, BusEvent, Message, Policy, Profile, Project, Snap
 import { useUI } from "./ui";
 import { mergeMessageReceipt } from "./owner-delivery";
 
+const hydratedReceipts = new WeakSet<Message>();
+
 /** locked: a paired phone the daemon answers 423 to; the lock screen covers the page (lib/phone-lock.ts). */
 export type Status = "booting" | "ready" | "unauthorized" | "offline" | "locked";
 export type Conn = "connecting" | "open" | "reconnecting";
@@ -243,7 +245,7 @@ function handleEvent(ev: BusEvent) {
       if (!m?.id) break;
       set((st) => {
         const i = st.messages.findIndex((x) => x.id === m.id);
-        const messages = i >= 0 ? st.messages.map((x, j) => (j === i ? mergeMessageReceipt(x, m, true) : x)) : [...st.messages, m].slice(-200);
+        const messages = i >= 0 ? st.messages.map((x, j) => (j === i ? mergeMessageReceipt(x, m, true, hydratedReceipts.has(x)) : x)) : [...st.messages, m].slice(-200);
         return { messages };
       });
       break;
@@ -421,7 +423,9 @@ export async function loadTimeline(agentId: string, limit = FULL_LIMIT, full = t
           const existing = new Map(st.messages.map((message) => [message.id, message]));
           for (const message of history) {
             if (message.from !== "owner" || message.to !== agentId) continue;
-            existing.set(message.id, mergeMessageReceipt(existing.get(message.id), message, false));
+            const merged = mergeMessageReceipt(existing.get(message.id), message, false);
+            if (merged === message) hydratedReceipts.add(message);
+            existing.set(message.id, merged);
           }
           return { messages: [...existing.values()].sort((a, b) => a.created_at - b.created_at).slice(-200) };
         });
