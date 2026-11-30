@@ -17,7 +17,10 @@ test("live and hydrated receipts stay monotonic in either arrival order", () => 
  assert.equal(mergeMessageReceipt(sameTick, queued, false), sameTick);
  const staleWrites = [queued, { ...queued, state: "sending", receipt: "dispatching" },
    { ...queued, state: "sending", receipt: "stalled" }];
- for (const stale of staleWrites) assert.equal(mergeMessageReceipt(sameTick, stale, true, true), sameTick);
+ for (const stale of staleWrites) {
+  assert.equal(mergeMessageReceipt(sameTick, stale, true, true), sameTick);
+  assert.equal(mergeMessageReceipt(stale, sameTick, false), sameTick);
+ }
  const laterRequeue = { ...queued, receipt_at: 5 };
  assert.equal(mergeMessageReceipt(sameTick, laterRequeue, true, true), laterRequeue);
  assert.equal(mergeMessageReceipt(sameTick, queued, true, false), queued);

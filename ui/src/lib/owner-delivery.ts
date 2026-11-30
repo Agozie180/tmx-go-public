@@ -6,10 +6,16 @@ export function mergeMessageReceipt(current: Message | undefined, incoming: Mess
   const before = current.receipt_at ?? current.created_at;
   const after = incoming.receipt_at ?? incoming.created_at;
   if (after !== before) return after > before ? incoming : current;
-  if (!live) return current;
-  if (currentHydrated && (current.state === "delivered" || current.state === "read") &&
-      (incoming.state === "queued" || incoming.state === "sending")) return current;
-  return incoming;
+  if (live && !currentHydrated) return incoming;
+  const rank = (message: Message) => {
+    if (message.receipt === "read") return 3;
+    if (message.receipt === "submitted") return 2;
+    if (message.receipt === "accepted") return 1;
+    return 0;
+  };
+  const order = rank(incoming) - rank(current);
+  if (order !== 0) return order > 0 ? incoming : current;
+  return live ? incoming : current;
 }
 
 /** Delivery means the process accepted/submitted it, not that the agent read it. */
