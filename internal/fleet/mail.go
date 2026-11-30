@@ -362,7 +362,7 @@ func (f *Fleet) deliverOwner(m model.Message) {
 // An attached process has no local start timestamp and must first report idle.
 func ownerTurnReady(r *agentRec) bool {
 	return r.a.State == model.StateIdle ||
-		(r.a.State == model.StateStarting && r.procStarted != 0 && r.a.Mode == model.ModeChat)
+		(!isHead(r) && r.a.State == model.StateStarting && r.procStarted != 0 && r.a.Mode == model.ModeChat)
 }
 
 // tryDeliver sends one queued owner message (or a batch of agent mail) when it can take it:

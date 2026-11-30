@@ -71,6 +71,37 @@ func TestOwnerMessagesPreemptWorkingHead(t *testing.T) {
 	})
 }
 
+func TestHeadOwnerMailWaitsForStartupIdle(t *testing.T) {
+	e := newUnguardedEnv(t)
+	f := e.started()
+	head := mustAgent(t, f, "head")
+	p := e.chat.Last(head.ID)
+	p.State(model.StateStarting)
+	waitState(t, f, head.ID, model.StateStarting)
+	if _, err := f.SendMessage(OwnerCaller, SendRequest{To: head.ID, Body: "startup owner first"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Sent()) != 0 {
+		t.Fatal("head claimed owner mail before consuming the startup idle event")
+	}
+	p.State(model.StateIdle)
+	eventually(t, "first owner message sent after startup idle", func() bool {
+		return len(p.Sent()) == 1 && strings.Contains(lastSent(p), "startup owner first")
+	})
+	p.State(model.StateWorking)
+	waitState(t, f, head.ID, model.StateWorking)
+	if _, err := f.SendMessage(OwnerCaller, SendRequest{To: head.ID, Body: "startup owner second"}); err != nil {
+		t.Fatal(err)
+	}
+	if p.Interrupts() != 0 || len(p.Sent()) != 1 {
+		t.Fatal("second owner message interrupted the first owner turn")
+	}
+	p.State(model.StateIdle)
+	eventually(t, "second owner message sent after completion", func() bool {
+		return len(p.Sent()) == 2 && strings.Contains(lastSent(p), "startup owner second")
+	})
+}
+
 func TestAgentMachineDeclinesOwnerQuestions(t *testing.T) {
 	e := newEnv(t)
 	f := e.started()
